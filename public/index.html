@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Uploader for Supabase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-2xl mx-auto bg-white rounded-lg shadow-md p-6">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6">PDF Uploader for Supabase</h1>
+        
+        <div id="upload-section" class="mb-8">
+            <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                <input type="file" id="pdf-upload" accept=".pdf" class="hidden" />
+                <label for="pdf-upload" class="cursor-pointer">
+                    <div class="text-gray-600 mb-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                    </div>
+                    <p class="text-gray-600">Click to upload a PDF file</p>
+                    <p class="text-sm text-gray-500 mt-1">or drag and drop</p>
+                </label>
+            </div>
+            <div id="upload-progress" class="mt-4 hidden">
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+                <p id="status-text" class="text-sm text-gray-600 mt-2">Uploading...</p>
+            </div>
+        </div>
+
+        <div id="search-section" class="mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Search Documents</h2>
+            <div class="flex gap-2">
+                <input type="text" id="search-query" placeholder="Search in documents..." 
+                       class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <button id="search-btn" 
+                        class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Search
+                </button>
+            </div>
+        </div>
+
+        <div id="results" class="space-y-4">
+            <!-- Search results will appear here -->
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('pdf-upload').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('pdf', file);
+
+            const progressDiv = document.getElementById('upload-progress');
+            const progressBar = document.getElementById('progress-bar');
+            const statusText = document.getElementById('status-text');
+            
+            progressDiv.classList.remove('hidden');
+            statusText.textContent = 'Uploading...';
+
+            try {
+                const response = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error('Upload failed');
+                }
+
+                const result = await response.json();
+                statusText.textContent = 'Upload successful!';
+                progressBar.style.width = '100%';
+                
+                // Reset after 3 seconds
+                setTimeout(() => {
+                    progressDiv.classList.add('hidden');
+                    progressBar.style.width = '0%';
+                    e.target.value = '';
+                }, 3000);
+
+            } catch (error) {
+                console.error('Error:', error);
+                statusText.textContent = 'Upload failed. Please try again.';
+                progressBar.classList.remove('bg-blue-600');
+                progressBar.classList.add('bg-red-600');
+            }
+        });
+
+        document.getElementById('search-btn').addEventListener('click', async () => {
+            const query = document.getElementById('search-query').value.trim();
+            if (!query) return;
+
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<p class="text-gray-600">Searching...</p>';
+
+            try {
+                const response = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Search failed');
+                }
+
+                const data = await response.json();
+                
+                if (data.length === 0) {
+                    resultsDiv.innerHTML = '<p class="text-gray-600">No results found.</p>';
+                    return;
+                }
+
+                resultsDiv.innerHTML = data.map(result => `
+                    <div class="border rounded-lg p-4 hover:bg-gray-50">
+                        <h3 class="font-semibold text-lg text-gray-800">${result.original_name}</h3>
+                        <p class="text-sm text-gray-500 mt-1">${new Date(result.created_at).toLocaleString()}</p>
+                        <div class="mt-2 p-3 bg-gray-50 rounded">
+                            <p class="text-gray-700">${result.content.substring(0, 200)}...</p>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-600">
+                            <span class="font-medium">Score:</span> ${result.similarity.toFixed(2)}
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error:', error);
+                resultsDiv.innerHTML = '<p class="text-red-600">Error performing search. Please try again.</p>';
+            }
+        });
+    </script>
+</body>
+</html>
