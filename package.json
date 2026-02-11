@@ -9,7 +9,7 @@
     "dev": "nodemon app.js"
   },
   "dependencies": {
-    "@langchain/community": "^0.3.57",
+    "@langchain/community": "^1.1.14",
     "@langchain/openai": "^0.6.16",
     "@supabase/supabase-js": "^2.76.1",
     "chalk": "^4.1.2",
